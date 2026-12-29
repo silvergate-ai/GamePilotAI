@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GamePilot Fixture — Pilot Runner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0a0e17;
+      color: #c8d6e5;
+      font-family: Consolas, monospace;
+      overflow: hidden;
+    }
+    #hud {
+      position: fixed;
+      top: 8px; left: 8px; right: 8px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 2;
+      font-size: 13px;
+    }
+    #game-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      border: 1px solid #1e3a5f;
+    }
+    #sync-marker {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      background: #222;
+      border: 1px solid #444;
+      z-index: 2;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <span id="status">GamePilot fixture — loading</span>
+    <span id="tick">tick: 0 | beeps: 0</span>
+  </div>
+  <div id="game-wrap"><canvas id="game"></canvas></div>
+  <div id="sync-marker" title="Flashes white on each sync beep"></div>
+  <script src="game.js"></script>
+</body>
+</html>

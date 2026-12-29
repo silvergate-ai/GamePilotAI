@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+
+# Gameplay sessions and local recordings (kept on disk, not versioned)
+recordings/*
+!recordings/.gitkeep
+sessions/
+
+# Generated media and captures
+*.mp4
+*.webm
+*.part
+**/screenshots/
+screenshot-*.png
+
+# Automated test run outputs (regenerated via npm scripts)
+recording-poc/validation-results.json
+recording-poc/stabilization-results.json
+recording-poc/experience-results.json
+recording-poc/p24-input-capture-results.json
+recording-poc/p25-gamepad-capture-results.json
+
+# Temporary diagnostics and logs
+*.log
+*.tmp
+*.cache
+tmp/
+temp/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+credentials.json
+*.pem
+*.pfx
+*.key
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE and editor
+.idea/
+.vscode/
+*.swp
+*~
+.cursor/

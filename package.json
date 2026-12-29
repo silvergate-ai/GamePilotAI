@@ -1,0 +1,22 @@
+{
+  "name": "gamepilot-recording-poc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GamePilot AI P1 — recording and browser game control POC",
+  "type": "module",
+  "scripts": {
+    "postinstall": "npx playwright install chromium",
+    "fixture": "node recording-poc/lib/static-server.js",
+    "poc": "node recording-poc/run-poc.js",
+    "validate": "node recording-poc/run-validation.js",
+    "stabilize": "node recording-poc/run-stabilization-tests.js",
+    "teach": "node recording-poc/teach-mode.js",
+    "experience-test": "node recording-poc/run-experience-tests.js",
+    "input-capture-test": "node recording-poc/run-p24-input-capture-tests.js",
+    "gamepad-capture-test": "node recording-poc/run-p25-gamepad-capture-tests.js"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright": "^1.49.1"
+  }
+}

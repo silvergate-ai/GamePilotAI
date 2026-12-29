@@ -1,12 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { attachChunkWriter } from './chunk-stream.js';
-import { transcodeToMp4Atomic, probeMedia, validateRecordingOutput } from './ffmpeg.js';
+import {
+  transcodeToMp4Atomic,
+  probeMedia,
+  validateRecordingOutput,
+  analyzeWebmTranscode,
+  computeTranscodeTimeoutMs,
+} from './ffmpeg.js';
 import { GAMEPILOT_AV_PAGE_API } from './av-page-api.js';
 import { withTimeout } from './finalize-progress.js';
 
 const RECORDER_STOP_TIMEOUT_MS = 45_000;
-const MP4_TRANSCODE_TIMEOUT_MS = 180_000;
 
 /**
  * @param {import('playwright').Page} page
@@ -42,6 +47,7 @@ export async function recordBrowserAv(page, log, opts) {
     mp4Path,
     mode,
     startInfo,
+    fps,
   });
 }
 
@@ -49,7 +55,7 @@ export async function recordBrowserAv(page, log, opts) {
  * @param {object} ctx
  */
 function createRecorderHandle(ctx) {
-  const { page, log, writer, webmPath, mp4Path, mode } = ctx;
+  const { page, log, writer, webmPath, mp4Path, mode, fps } = ctx;
 
   return {
     startInfo: ctx.startInfo,
@@ -101,7 +107,7 @@ function createRecorderHandle(ctx) {
         mp4Path,
         sizeBytes,
         async finalizeMp4() {
-          return finalizeRecordingMp4(webmPath, mp4Path, log);
+          return finalizeRecordingMp4(webmPath, mp4Path, log, { targetFps: fps });
         },
       };
     },
@@ -152,7 +158,14 @@ async function waitForWebm(webmPath, minBytes = 256, attempts = 30) {
   return fs.existsSync(webmPath) ? fs.statSync(webmPath).size : 0;
 }
 
-export async function finalizeRecordingMp4(webmPath, mp4Path, log) {
+/**
+ * @param {string} webmPath
+ * @param {string} mp4Path
+ * @param {import('./action-log.js').ActionLog} log
+ * @param {{ targetFps?: number }} [opts]
+ */
+export async function finalizeRecordingMp4(webmPath, mp4Path, log, opts = {}) {
+  const targetFps = opts.targetFps ?? 60;
   const webmBytes = await waitForWebm(webmPath);
   if (webmBytes < 256) {
     if (fs.existsSync(mp4Path)) fs.unlinkSync(mp4Path);
@@ -161,29 +174,52 @@ export async function finalizeRecordingMp4(webmPath, mp4Path, log) {
     return { webmPath, mp4Path: null, mp4Error: err, probeWebm: null, probeMp4: null, valid: false };
   }
 
-  let mp4Error = null;
-  let probeMp4 = null;
-  try {
-    await transcodeToMp4Atomic(webmPath, mp4Path, {
-      reencode: true,
-      timeoutMs: MP4_TRANSCODE_TIMEOUT_MS,
-    });
-    const validation = await validateRecordingOutput(mp4Path);
-    if (!validation.valid) {
-      mp4Error = validation.errors.join('; ');
-      if (fs.existsSync(mp4Path)) fs.unlinkSync(mp4Path);
-      probeMp4 = null;
-      log.log('mp4_rejected', { errors: validation.errors });
-    } else {
-      probeMp4 = validation.probe;
-    }
-  } catch (e) {
-    mp4Error = e instanceof Error ? e.message : String(e);
-    if (fs.existsSync(mp4Path)) fs.unlinkSync(mp4Path);
-    log.log('mp4_transcode_failed', { error: mp4Error });
+  let preservedExisting = null;
+  if (fs.existsSync(mp4Path)) {
+    preservedExisting = await validateRecordingOutput(mp4Path);
+    if (!preservedExisting.valid) preservedExisting = null;
   }
 
-  const probeWebm = await probeMedia(webmPath);
+  const analysis = await analyzeWebmTranscode(webmPath, { targetFps });
+  const timeoutMs = computeTranscodeTimeoutMs(analysis.durationSec, {
+    needsFpsNormalize: analysis.needsFpsNormalize,
+  });
+  log.log('mp4_transcode_plan', {
+    durationSec: analysis.durationSec,
+    tbr: analysis.tbr,
+    needsFpsNormalize: analysis.needsFpsNormalize,
+    targetFps: analysis.targetFps,
+    timeoutMs,
+    legitimateFrameEstimate: analysis.legitimateFrameEstimate,
+    inflatedDecodeEstimate: analysis.inflatedDecodeEstimate,
+  });
+
+  let mp4Error = null;
+  let probeMp4 = null;
+  let transcodeAnalysis = analysis;
+  try {
+    const result = await transcodeToMp4Atomic(webmPath, mp4Path, {
+      reencode: true,
+      targetFps,
+      timeoutMs,
+      analysis,
+    });
+    probeMp4 = result.probe;
+    transcodeAnalysis = result.analysis ?? analysis;
+  } catch (e) {
+    mp4Error = e instanceof Error ? e.message : String(e);
+    log.log('mp4_transcode_failed', { error: mp4Error });
+    if (preservedExisting) {
+      probeMp4 = preservedExisting.probe;
+      log.log('mp4_preserved_existing', { path: mp4Path, transcodeError: mp4Error });
+      mp4Error = null;
+    } else if (fs.existsSync(mp4Path)) {
+      const post = await validateRecordingOutput(mp4Path);
+      if (!post.valid) fs.unlinkSync(mp4Path);
+    }
+  }
+
+  const probeWebm = { ...(analysis.webmHeader ?? (await probeMedia(webmPath))), streamDurationSec: analysis.durationSec };
   const valid = !!probeMp4 && !mp4Error;
 
   return {
@@ -192,6 +228,7 @@ export async function finalizeRecordingMp4(webmPath, mp4Path, log) {
     mp4Error,
     probeWebm,
     probeMp4,
+    transcodeAnalysis,
     valid,
   };
 }

@@ -1,6 +1,6 @@
 # GamePilot AI — Testing
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-29
 
 ---
 
@@ -166,7 +166,7 @@ Status: **P2.4 automated passed**; **keyboard human sign-off pending** (optional
 
 ### P2.5 physical human **gamepad** acceptance — **PASS** (input + recovered A/V)
 
-**Reference session:** `sess-1798113272774-05d1b084` (Enemy Down Stage 1, Xbox 360 controller, 2026-12-24). Tab recording ~**146 s** (longer than the 60–90 s guideline; acceptable). Teach-time `recordingStatus` remains **`partial`** because in-session MP4 finalize hit the **180 s** FFmpeg cap; **`gameplay.mp4`** was recovered offline from preserved `browser-av.webm` (see roadmap note on transcoding timeout).
+**Reference session:** `sess-1798113272774-05d1b084` (Enemy Down Stage 1, Xbox 360 controller, 2026-12-24). Tab recording ~**146 s** (longer than the 60–90 s guideline; acceptable). Pre-P2.6 teach-time finalize timed out at **180 s**; **`gameplay.mp4`** was recovered offline. **P2.6 (2026-12-29):** `finalizeRecordingMp4` on preserved `browser-av.webm` completes in **~72 s** with **30 fps** / **−23.6 dB** audio matching the recovered MP4.
 
 **Prerequisite:** P2.5 code deployed (Gamepad API poll in `GamePilotInput`; `npm run gamepad-capture-test` pass).
 
@@ -200,7 +200,19 @@ node recording-poc/analyze-session-package.js sessions/<session-id>
 
 **Verified on `sess-1798113272774-05d1b084`:** criteria 1 (decoupled) met; criteria 2 met after MP4 recovery (`validateRecordingOutput` pass, mean audio **−23.6 dB**); criteria 3–8 met (`gamepad.button.down` **63**, max input gap **~3 s**, simultaneous downs **56**, **2462** axis rows, `gamepad.connected` logged, clean button up/`holdMs` pairing, observations extracted post-stop).
 
-**Unresolved:** Intermittent Enemy Down startup/splash freeze before `start` — not confirmed fixed. **MP4 finalize timeout** at stop for long tab WebM — see [GAMEPILOT-ROADMAP.md](../GAMEPILOT-ROADMAP.md) § transcoding.
+**Unresolved:** Intermittent Enemy Down startup/splash freeze before `start` — not confirmed fixed.
+
+### P2.6 finalize regression — **accepted** (2026-12-29)
+
+| Check | Result |
+|-------|--------|
+| `sess-1798113272774-05d1b084` `browser-av.webm` → MP4 | **~40–72 s** `finalizeRecordingMp4` wall (**includes** `validateRecordingOutput` / volumedetect); **146.09 s**; **30 fps**; audio **−23.6 dB** |
+| `p1.1-t1-720p-30s` fixture WebM (**60 tbr**) | **~15 s** finalize; **60 fps** preserved (no fps filter); stabilization **T1** pass |
+| Windows **400 ms** forced timeout | Error is **timeout** (not **EBUSY**); `.transcoding.mp4` removed after FFmpeg exit |
+| Failed transcode with existing valid MP4 | Golden **`gameplay.mp4`** bytes unchanged and still validates |
+| `npm run input-capture-test` | **3/3 pass** |
+| `npm run gamepad-capture-test` | **7/7 pass** (incl. T1/T4 experience regressions) |
+| `npm run stabilize` T1 | **pass** |
 
 ### P2.2 flicker check (human)
 

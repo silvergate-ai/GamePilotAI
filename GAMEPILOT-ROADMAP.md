@@ -1,6 +1,6 @@
 # GamePilot AI — Roadmap
 
-**Last updated:** 2026-12-24  
+**Last updated:** 2026-12-29  
 **Workspace:** `D:\Silvergate-AI\GamePilotAI`  
 **Scope:** Browser-based games only (Chromium via Playwright). No native-game or OBS integration in current phases.
 
@@ -18,6 +18,7 @@
 | **P2.3** | Decoupled startup (`start` before tab capture) | **Complete** |
 | **P2.4** | DOM keyboard/mouse (multi-frame, decoupled) | **Automated pass** |
 | **P2.5** | Gamepad API experience capture | **Physical human pass** (`sess-1798113272774-05d1b084`) |
+| **P2.6** | Recording finalize optimization (WebM timestamps, timeout, Windows cleanup) | **Complete** |
 | **P3** | Input replay / imitation learning substrate | **Not started** |
 | **P4+** | Training, autonomous play, production pipeline | **Not started** |
 
@@ -78,13 +79,15 @@
 
 - P2.5 **physical human gamepad** acceptance **complete** — `sess-1798113272774-05d1b084` ([docs/TESTING.md](docs/TESTING.md))
 - **Gamepad-dense** Enemy Down package: `sess-1798113272774-05d1b084` (`gameplay.mp4` recovered from `browser-av.webm`)
-- Fix **MP4 finalize timeout** for long tab recordings (see § Known issue below) before relying on stop-time MP4 without manual recovery
+- **P2.6** finalize optimization **complete** — stop-time MP4 recovery verified on archived tab WebM (`sess-1798113272774-05d1b084`); headed tab smoke optional before P3 production capture.
 
-### Known issue — tab WebM → MP4 finalize timeout (2026-12-24)
+### Resolved (P2.6, 2026-12-29) — tab WebM inflated timestamps / finalize timeout
 
-Session `sess-1798113272774-05d1b084`: in-page recording **146.2 s** (`inPageDurationMs` 146204). Stop-time transcode used `reencode: true` with **`MP4_TRANSCODE_TIMEOUT_MS = 180_000`** (`recording-poc/lib/browser-recorder.js`). FFmpeg wall time **~201 s** at stop (timer fired at **180 s**, then partial `browser-av.transcoding.mp4`; logged error **EBUSY** on temp unlink). Offline recovery with **`timeoutMs: 600_000`** via `transcodeToMp4Atomic` succeeded in **~538 s**; output validated (H.264/AAC, **146.11 s**, mean audio **−23.6 dB**).
+**Historical (pre-P2.6):** Session `sess-1798113272774-05d1b084` — **146.2 s** tab WebM with **`1k tbr`**; naive libx264 transcode **~538 s** offline / **180 s** stop-time timeout; **EBUSY** when deleting `.transcoding.mp4` before FFmpeg exited on Windows.
 
-**Evidence:** preserved WebM decodes with `[matroska,webm] Invalid track number 963` and **~146k** decoded video frames for **146 s** (~**1000 effective fps** in probes), inflating libx264 work beyond realtime. **Recommendation (not implemented):** scale transcode timeout with source duration (e.g. `max(180_000, durationSec * 4000)`) and on timeout **await FFmpeg exit** before deleting `.transcoding.mp4` on Windows so the root timeout error is not masked by **EBUSY**.
+**P2.6 fix (`recording-poc/lib/ffmpeg.js`, `browser-recorder.js`):** `analyzeWebmTranscode()` detects **tbr ≥ 250**, applies **`fps=<session fps>`** only when needed (stream-copy duration stays **~146 s**; legitimate **~4382** frames at 30 fps vs **~146k** inflated decode estimate). **`computeTranscodeTimeoutMs()`** scales with duration (cap **600 s**). Timeout kills via **`taskkill /T`** on Windows, **awaits process exit**, then **`safeUnlink`**. Stop path passes **`targetFps`** from recording; preserves valid existing MP4 on failed re-transcode; drops duplicate post-transcode validation.
+
+**Verified on preserved WebM:** `finalizeRecordingMp4` **~72 s** end-to-end (transcode **~29 s** + validation), MP4 **146.09 s**, **30 fps**, mean audio **−23.6 dB** (matches recovered `gameplay.mp4`). Healthy fixture WebM (**60 tbr**) unchanged — **60 fps**, **~15 s** finalize. Regressions: **P2.4 3/3**, **P2.5 7/7**, **P1.1 T1** pass (2026-12-29).
 
 ---
 
@@ -122,7 +125,7 @@ Out of scope for current repo; no committed design in tree. Expectations from pr
 - **Gamepad** — captured via **Gamepad API** poll in-page (~60 Hz); requires browser-visible pads; no OS hooks
 - **Sub-frame navigation during tab record** — input can re-arm; MediaRecorder may not survive full reload
 - **IL / keyboard-only replay** of Enemy Down Stage 1 — not validated until post-P2.4 session
-- **Git hosting / CI** — project may be local-only; not a product blocker for POC
+- **Git hosting / CI** — source of truth [github.com/silvergate-ai/GamePilotAI](https://github.com/silvergate-ai/GamePilotAI); CI not wired in-tree
 
 ---
 

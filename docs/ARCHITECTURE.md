@@ -1,6 +1,6 @@
 # GamePilot AI — Architecture
 
-**Last updated:** 2026-12-24 (P2.5 gamepad)  
+**Last updated:** 2026-12-29 (P2.6 finalize)  
 **Scope:** Browser games in Chromium (Playwright). Native titles, emulators, and OBS are out of scope unless added in a future phase.
 
 ---
@@ -48,7 +48,7 @@ GamePilot records human or automated browser gameplay into validated MP4 files a
 
 **Decision:** External production-style capture for Enemy Down uses **`tab`** in headed Teach Mode. Automation POC may use `game-canvas` for shorter runs.
 
-WebM chunks stream to Node during recording (`recording-poc/lib/chunk-stream.js`). On stop: finalize WebM, transcode to MP4 atomically, validate (H.264, AAC, duration, audio levels). Invalid MP4s are rejected and not reported as success. Default transcode cap is **180 s** (`browser-recorder.js`); long tab WebM with inflated frame timestamps can exceed this — preserve `browser-av.webm` and re-run `transcodeToMp4Atomic` with a higher `timeoutMs` (see `sess-1798113272774-05d1b084` in [GAMEPILOT-ROADMAP.md](../GAMEPILOT-ROADMAP.md)).
+WebM chunks stream to Node during recording (`recording-poc/lib/chunk-stream.js`). On stop: finalize WebM, analyze timestamps (`analyzeWebmTranscode` in `ffmpeg.js`), transcode to MP4 atomically with **duration-aware timeout** (`computeTranscodeTimeoutMs`), validate once (H.264, AAC, duration, audio levels). Tab captures that report abnormal **`1k tbr`** get **`fps=<recording fps>`** during re-encode so FFmpeg does not decode hundreds of thousands of duplicate frames; normal **30/60 tbr** WebM is unchanged. On transcode failure, **`browser-av.webm`** is always retained; an already-valid **`browser-av.mp4`** is preserved. FFmpeg timeout uses Windows **`taskkill /T`**, waits for exit, then deletes temps via **`safeUnlink`** so **EBUSY** does not mask the timeout error.
 
 ---
 

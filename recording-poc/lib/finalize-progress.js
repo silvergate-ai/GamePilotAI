@@ -8,7 +8,7 @@ export function reportFinalizePhase(phase, opts = {}) {
     stopping_input: 'Stopping input capture…',
     stopping_recorder: 'Finalizing tab recording (waiting for MediaRecorder, max 45s)…',
     closing_webm: 'Closing WebM stream…',
-    transcoding: 'Transcoding gameplay MP4 (ffmpeg, max 180s)…',
+    transcoding: 'Transcoding gameplay MP4 (ffmpeg, duration-aware timeout)…',
     observations: 'Extracting observation frames from recording…',
     writing_session: 'Writing session artifacts…',
     cleanup: 'Closing browser…',
